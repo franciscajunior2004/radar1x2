@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar 1X2 — Análise de Futebol</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d30;--panel2:#18263d;--text:#edf3ff;--muted:#9fb0c9;--line:#293952;--accent:#62d6b0;--warn:#ffd27a;--bad:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Arial}
+header{padding:26px max(20px,calc((100% - 1180px)/2));background:linear-gradient(120deg,#132a40,#14213a);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:28px}header p{color:var(--muted);margin:6px 0 0;max-width:850px}
+main{max-width:1180px;margin:22px auto;padding:0 16px}.notice{background:#30291b;border:1px solid #6b5830;color:#ffe6ae;padding:13px 16px;border-radius:12px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px;min-width:0}.span12{grid-column:span 12}.span8{grid-column:span 8}.span6{grid-column:span 6}.span4{grid-column:span 4}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:14px 0 7px;color:#d9e7ff}
+label{display:block;color:var(--muted);font-size:13px;margin:8px 0 4px}input,select,button{font:inherit}input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px}
+.row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+button{border:0;background:var(--accent);color:#09251e;font-weight:700;padding:10px 14px;border-radius:8px;cursor:pointer;margin-top:12px}button.secondary{background:#30435e;color:var(--text)}button.danger{background:#633d48;color:white}
+small,.muted{color:var(--muted)}.stats{display:flex;gap:10px;flex-wrap:wrap}.pill{background:var(--panel2);border:1px solid var(--line);padding:9px 12px;border-radius:10px;min-width:100px}.pill b{display:block;font-size:21px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+.bar{height:9px;background:#26364e;border-radius:10px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:var(--accent)}
+.good{color:var(--accent)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{margin:8px 0 0}
+footer{max-width:1180px;margin:24px auto;padding:0 16px 30px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.span8,.span6,.span4{grid-column:span 12}.row,.row3{grid-template-columns:1fr}h1{font-size:23px}}
+</style></head>
+<body>
+<header><h1>Radar 1X2</h1><p>Plataforma de análise independente, dupla possibilidade e auditoria histórica de prognósticos — com foco em 1X, X2 e 12.</p></header>
+<main>
+<div class="notice"><b>Transparência:</b> este ficheiro é a interface funcional. Não inventa jogos nem afirma estar ligado à Forebet/BeSoccer. Para actualização automática real é necessário configurar um servidor/API autorizado. A BeSoccer disponibiliza API mediante contratação; não foi identificada uma API pública oficial da Forebet para integração automática.</div>
+<div class="grid">
+<section class="card span8"><h2>Fonte de dados e actualização</h2>
+<label>Endereço do teu servidor de dados (JSON)</label><input id="feed" placeholder="https://teu-servidor.ao/api/jogos">
+<div class="actions"><button onclick="refreshFeed()">Actualizar agora</button><button class="secondary" onclick="document.getElementById('csv').click()">Importar CSV</button><input id="csv" type="file" accept=".csv" hidden onchange="importCSV(event)"></div>
+<p class="muted" id="feedStatus">Sem ligação configurada. O site não consulta fontes externas directamente.</p>
+<label>Actualização automática (minutos)</label><div class="row"><input id="interval" type="number" min="1" value="30"><button class="secondary" onclick="setAuto()">Activar actualização</button></div>
+<p class="muted">Formato JSON esperado: lista de jogos com id, liga, data, casa, fora, probabilidades Forebet (casa/empate/fora), estatísticas recentes e resultado quando concluído. O servidor deve normalizar os dados e guardar a origem e hora de recolha.</p>
+</section>
+<section class="card span4"><h2>Estado da base histórica</h2><div class="stats"><div class="pill"><b id="nGames">0</b><small>jogos guardados</small></div><div class="pill"><b id="nDone">0</b><small>resultados finais</small></div></div><p class="muted">Os registos ficam neste navegador (localStorage). Exporta cópias regularmente.</p><div class="actions"><button class="secondary" onclick="exportJSON()">Exportar histórico</button><button class="danger" onclick="clearHistory()">Apagar histórico</button></div></section>
+<section class="card span6"><h2>Calculadora independente (Poisson)</h2><p class="muted">Insere médias de golos esperados da equipa da casa e visitante. O modelo calcula 1X2 sem usar as probabilidades Forebet ou odds.</p>
+<div class="row"><div><label>Golos esperados — casa (λ)</label><input id="lh" type="number" min="0" max="5" step=".01" value="1.45"></div><div><label>Golos esperados — fora (λ)</label><input id="la" type="number" min="0" max="5" step=".01" value="1.10"></div></div>
+<label>Limite de golos por equipa</label><input id="maxg" type="number" min="5" max="15" value="10">
+<button onclick="calculate()">Calcular probabilidades</button><div id="calcOut" class="muted">Ainda não calculado.</div></section>
+<section class="card span6"><h2>Auditoria de um jogo</h2><p class="muted">Compara as probabilidades independentes com Forebet. Insere probabilidades 1X2 da Forebet em percentagem. Não serão tratadas como verdade.</p>
+<label>Equipas / jogo</label><input id="matchName" placeholder="Equipa A vs Equipa B">
+<div class="row3"><div><label>Forebet casa %</label><input id="fh" type="number" min="0" max="100" step=".1"></div><div><label>Forebet empate %</label><input id="fd" type="number" min="0" max="100" step=".1"></div><div><label>Forebet fora %</label><input id="fa" type="number" min="0" max="100" step=".1"></div></div>
+<button onclick="audit()">Comparar e guardar previsão</button><div id="auditOut" class="muted"></div></section>
+<section class="card span12"><h2>Jogos carregados</h2><div style="overflow:auto"><table><thead><tr><th>Data</th><th>Liga</th><th>Jogo</th><th>Forebet 1/X/2</th><th>Modelo 1/X/2</th><th>1X</th><th>X2</th><th>12</th><th>Estado</th></tr></thead><tbody id="games"><tr><td colspan="9" class="muted">Nenhum jogo carregado. Liga um feed ou importa dados.</td></tr></tbody></table></div></section>
+<section class="card span12"><h2>Histórico e calibração</h2><p class="muted">A avaliação só é válida com muitos jogos concluídos, previsões guardadas antes do início e resultados verificados. Não confundir taxa de acerto com calibração.</p><div class="stats"><div class="pill"><b id="acc1x">—</b><small>acerto 1X</small></div><div class="pill"><b id="accx2">—</b><small>acerto X2</small></div><div class="pill"><b id="acc12">—</b><small>acerto 12</small></div><div class="pill"><b id="brier">—</b><small>Brier 1X2</small></div></div><div style="overflow:auto;margin-top:12px"><table><thead><tr><th>Jogo</th><th>Prob. independente 1/X/2</th><th>Resultado</th><th>1X</th><th>X2</th><th>12</th><th>Data de registo</th></tr></thead><tbody id="history"><tr><td colspan="7">Sem histórico.</td></tr></tbody></table></div></section>
+<section class="card span12"><h2>Regras de análise aplicadas</h2><div class="row">
+<div><h3>Condições a testar para 1X / X2 / 12</h3><ul class="muted"><li>Probabilidade conjunta: 1X = P(casa)+P(empate); X2 = P(empate)+P(fora); 12 = P(casa)+P(fora).</li><li>Forma recente separada casa/fora, golos marcados e sofridos, força dos adversários e tamanho da amostra.</li><li>Confrontos directos com peso reduzido e contexto de época/plantel.</li><li>Lesões, suspensões, calendário e motivação apenas quando confirmados por fonte fiável.</li></ul></div>
+<div><h3>Sinais de alerta</h3><ul class="muted"><li>Probabilidade elevada sem suporte em dados recentes ou com amostra pequena.</li><li>Dados ausentes, desactualizados, contraditórios ou referentes a épocas diferentes.</li><li>Favoritismo baseado apenas em confrontos directos antigos.</li><li>Dois sites concordarem não prova independência nem aumenta automaticamente a fiabilidade.</li></ul></div></div>
+<p class="muted">O modelo Poisson desta versão é uma linha de base, não uma garantia. λ deve ser estimado com dados de golos ajustados à força da liga, adversário e vantagem de casa. Para produção, acrescentar validação temporal, calibração (isotónica/Platt), Brier score, log-loss e intervalos de confiança. Não há base para afirmar padrões de acerto antes de testar resultados reais fora da amostra.</p>
+</section></div></main>
+<footer>Radar 1X2 · Protótipo HTML local. As previsões são estimativas estatísticas e podem falhar. Dados de terceiros dependem de licenças, disponibilidade e qualidade das fontes.</footer>
+<script>
+const KEY='radar1x2_history_v1'; let independent=null, autoTimer=null;
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function save(a){localStorage.setItem(KEY,JSON.stringify(a));render()}
+function poisson(l,k){let p=Math.exp(-l),s=p;for(let i=1;i<=k;i++){p*=l/i;s+=p}return s}
+function probs(lh,la,maxg){let p=[0,0,0];let ph=[],pa=[];for(let i=0;i<=maxg;i++){ph[i]=Math.exp(-lh)*lh**i/fact(i);pa[i]=Math.exp(-la)*la**i/fact(i)}for(let h=0;h<=maxg;h++)for(let a=0;a<=maxg;a++){let v=ph[h]*pa[a];p[h>a?0:h===a?1:2]+=v}let sum=p.reduce((x,y)=>x+y,0);return p.map(x=>x/sum)}
+function fact(n){let x=1;for(let i=2;i<=n;i++)x*=i;return x}
+function pct(p){return p.map(x=>(100*x).toFixed(1)+'%').join(' / ')}
+function calculate(){let h=+lh.value,a=+la.value,m=Math.max(5,Math.min(15,+maxg.value||10));if(!(h>=0&&a>=0)){alert('Valores λ inválidos');return}independent=probs(h,a,m);calcOut.innerHTML=`<div class="stats"><div class="pill"><b>${(100*independent[0]).toFixed(1)}%</b><small>Casa</small></div><div class="pill"><b>${(100*independent[1]).toFixed(1)}%</b><small>Empate</small></div><div class="pill"><b>${(100*independent[2]).toFixed(1)}%</b><small>Fora</small></div></div><p>1X: <b>${(100*(independent[0]+independent[1])).toFixed(1)}%</b> · X2: <b>${(100*(independent[1]+independent[2])).toFixed(1)}%</b> · 12: <b>${(100*(independent[0]+independent[2])).toFixed(1)}%</b></p><small>λ casa=${h}; λ fora=${a}. Estimativa Poisson.</small>`}
+function audit(){if(!independent)calculate();let vals=[+fh.value,+fd.value,+fa.value],sum=vals.reduce((a,b)=>a+b,0);if(vals.some(x=>!Number.isFinite(x)||x<0)||Math.abs(sum-100)>1){alert('As três probabilidades Forebet devem somar aproximadamente 100%.');return}let row={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:matchName.value||'Jogo sem nome',forebet:vals.map(x=>x/100),model:independent,created:new Date().toISOString(),result:null};let arr=load();arr.unshift(row);save(arr);auditOut.textContent='Previsão guardada. O resultado será associado quando confirmado; não foi assumido nenhum acerto.'}
+function render(){let a=load();nGames.textContent=a.length;nDone.textContent=a.filter(x=>x.result).length;games.innerHTML=a.length?a.slice(0,300).map(x=>`<tr><td>${esc(x.date||'—')}</td><td>${esc(x.league||'—')}</td><td>${esc(x.name||((x.home||'')+' vs '+(x.away||'')))}</td><td>${x.forebet?pct(x.forebet):'—'}</td><td>${x.model?pct(x.model):'—'}</td><td>${x.forebet?(100*(x.forebet[0]+x.forebet[1])).toFixed(1)+'%':'—'}</td><td>${x.forebet?(100*(x.forebet[1]+x.forebet[2])).toFixed(1)+'%':'—'}</td><td>${x.forebet?(100*(x.forebet[0]+x.forebet[2])).toFixed(1)+'%':'—'}</td><td>${x.result||'Por jogar'}</td></tr>`).join(''):'<tr><td colspan="9">Nenhum jogo carregado.</td></tr>';
+let done=a.filter(x=>x.result&&x.model);history.innerHTML=done.length?done.map(x=>`<tr><td>${esc(x.name)}</td><td>${pct(x.model)}</td><td>${x.result}</td><td>${x.result!=='2'?'✓':'✗'}</td><td>${x.result!=='1'?'✓':'✗'}</td><td>${x.result!=='X'?'✓':'✗'}</td><td>${new Date(x.created).toLocaleDateString()}</td></tr>`).join(''):'<tr><td colspan="7">Sem resultados finais associados.</td></tr>';
+function rate(test){return done.length?(100*done.filter(test).length/done.length).toFixed(1)+'%':'—'}
+acc1x.textContent=rate(x=>x.result==='1'||x.result==='X');accx2.textContent=rate(x=>x.result==='X'||x.result==='2');acc12.textContent=rate(x=>x.result==='1'||x.result==='2');
+let bs=done.length?done.reduce((s,x)=>s+x.model.reduce((z,p,i)=>z+(p-(['1','X','2'][i]===x.result?1:0))**2,0),0)/done.length:null;brier.textContent=bs===null?'—':bs.toFixed(3)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function refreshFeed(){let url=feed.value.trim();if(!url){feedStatus.textContent='Configura primeiro o endereço do teu servidor.';return}try{let r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);let data=await r.json();if(!Array.isArray(data))throw Error('O JSON deve ser uma lista de jogos.');let old=load(),map=new Map(old.map(x=>[x.id,x]));data.forEach(x=>{if(!x.id)throw Error('Cada jogo precisa de id estável.');let prev=map.get(String(x.id))||{};map.set(String(x.id),{...prev,...x,id:String(x.id),fetchedAt:new Date().toISOString()})});save([...map.values()]);feedStatus.textContent=`Actualizado: ${data.length} jogos recebidos em ${new Date().toLocaleString()}.`; }catch(e){feedStatus.textContent='Falha na actualização: '+e.message+'. Verifica URL, CORS e formato do servidor.'}}
+function setAuto(){if(autoTimer)clearInterval(autoTimer);let mins=Math.max(1,+interval.value||30);autoTimer=setInterval(refreshFeed,mins*60000);refreshFeed();feedStatus.textContent='Actualização automática activa a cada '+mins+' minuto(s), enquanto esta página estiver aberta.'}
+function importCSV(ev){let f=ev.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{let lines=String(rd.result).split(/\r?\n/).filter(Boolean),head=lines.shift().split(',').map(s=>s.trim());let rows=lines.map(line=>{let v=line.split(',');let o={};head.forEach((k,i)=>o[k]=(v[i]||'').trim());if(o.forebet_home!==undefined)o.forebet=[+o.forebet_home/100,+o.forebet_draw/100,+o.forebet_away/100];if(o.model_home!==undefined)o.model=[+o.model_home/100,+o.model_draw/100,+o.model_away/100];return o});let a=load();rows.forEach((x,i)=>{x.id=x.id||'csv-'+Date.now()+'-'+i;a.unshift(x)});save(a);feedStatus.textContent=rows.length+' linhas importadas. CSV simples: id,league,date,home,away,forebet_home,forebet_draw,forebet_away.'};rd.readAsText(f);ev.target.value=''}
+function exportJSON(){let blob=new Blob([JSON.stringify(load(),null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='radar1x2-historico.json';a.click();URL.revokeObjectURL(a.href)}
+function clearHistory(){if(confirm('Apagar todos os jogos e previsões guardados neste navegador?')){localStorage.removeItem(KEY);render()}}
+render();
+</script></body></html>
